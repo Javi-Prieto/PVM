@@ -7,12 +7,45 @@ pub mod system {
         while instruction_pointer <= instructions.len() && !is_end{
             let instruction = instructions[instruction_pointer];
             match instruction {
+                // Stack Management Operations
                 definitions::PUSH => {
                     instruction_pointer += 1;
                     res_stack.insert(0,instructions[instruction_pointer]);
                 },
+                definitions::POP => {
+                    match pop_back(res_stack, instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::DUP => {
+                    match dup(res_stack, instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+
+                // Stack Operations
                 definitions::ADD => {
-                    match add(res_stack) {
+                    match add(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::SUB => {
+                    match sub(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::MUL => {
+                    match mul(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::DIV => {
+                    match div(res_stack,instruction_pointer) {
                         Ok(stack) => res_stack = stack,
                         Err(error) => return Err(error)
                     }
@@ -27,15 +60,61 @@ pub mod system {
         return Ok(res_stack);
     }
 
-    fn add(mut res_stack:  Vec<i32>)->  Result<Vec<i32>, String>{
+    fn add(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
         if res_stack.len() < 2 {
-            return Err("Not enough arguments in the stack".to_string());
+            return Err("Not enough arguments in the stack, for the command ADD in line ".to_string()+&(instruction_index+1).to_string());
         }
-        let a = res_stack.pop().unwrap();
-        let b = res_stack.pop().unwrap();
+        let a =  res_stack.remove(0);
+        let b = res_stack.remove(0);
         res_stack.insert(0,a+b);
         return Ok(res_stack);
     }
+    
+    fn sub(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command SUB in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a =  res_stack.remove(0);
+        let b = res_stack.remove(0);
+        res_stack.insert(0,a-b);
+        return Ok(res_stack);
+    }
+    
+    fn mul(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command MUL in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a =  res_stack.remove(0);
+        let b = res_stack.remove(0);
+        res_stack.insert(0,a*b);
+        return Ok(res_stack);
+    }
+    
+    fn div(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command DIV in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a =  res_stack.remove(0);
+        let b = res_stack.remove(0);
+        res_stack.insert(0,a/b);
+        return Ok(res_stack);
+    }
+
+   fn pop_back(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.is_empty() {
+            return Err("Not enough arguments in the stack, for the command POP in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        res_stack.remove(0);
+        Ok(res_stack)
+    } 
+   fn dup(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.is_empty() {
+            return Err("Not enough arguments in the stack, for the command POP in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let to_dup = res_stack.get(0).unwrap();
+        res_stack.insert(0, *to_dup);
+        Ok(res_stack)
+    } 
 }
 
     
@@ -57,13 +136,75 @@ mod cpu_tests {
         let instructions:Vec<i32> = vec![definitions::PUSH, 1, definitions::PUSH, 2, definitions::PUSH, 4,definitions::ADD,definitions::END];
         let resulting_stack = cpu::system::compile(instructions).unwrap();
         assert_eq!(resulting_stack.len(), 2);
-        assert_eq!(resulting_stack.get(0).unwrap(), &3);
-        assert_eq!(resulting_stack.get(1).unwrap(), &4);
+        assert_eq!(resulting_stack.get(0).unwrap(), &6);
+        assert_eq!(resulting_stack.get(1).unwrap(), &1);
     }
     #[test]
     fn test_add_fail(){
         let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::ADD,definitions::END];
         let resulting_error = cpu::system::compile(instructions).unwrap_err();
-        assert_eq!(resulting_error, "Not enough arguments in the stack".to_string());
+        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command ADD in line 3".to_string());
+    }
+    
+    #[test]
+    fn test_sub(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 82, definitions::PUSH, 2, definitions::PUSH, 4,definitions::SUB,definitions::END];
+        let resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 2);
+        assert_eq!(resulting_stack.get(0).unwrap(), &2);
+        assert_eq!(resulting_stack.get(1).unwrap(), &82);
+    }
+    #[test]
+    fn test_sub_fail(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::SUB,definitions::END];
+        let resulting_error = cpu::system::compile(instructions).unwrap_err();
+        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command SUB in line 3".to_string());
+    }
+    
+    #[test]
+    fn test_mul(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 82, definitions::PUSH, 2, definitions::PUSH, 4,definitions::MUL,definitions::END];
+        let resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 2);
+        assert_eq!(resulting_stack.get(0).unwrap(), &8);
+        assert_eq!(resulting_stack.get(1).unwrap(), &82);
+    }
+    #[test]
+    fn test_mul_fail(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::MUL,definitions::END];
+        let resulting_error = cpu::system::compile(instructions).unwrap_err();
+        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command MUL in line 3".to_string());
+    }
+    
+    #[test]
+    fn test_div(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 82, definitions::PUSH, 2, definitions::PUSH, 4,definitions::DIV,definitions::END];
+        let resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 2);
+        assert_eq!(resulting_stack.get(0).unwrap(), &2);
+        assert_eq!(resulting_stack.get(1).unwrap(), &82);
+    }
+    #[test]
+    fn test_div_fail(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::DIV,definitions::END];
+        let resulting_error = cpu::system::compile(instructions).unwrap_err();
+        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command DIV in line 3".to_string());
+    }
+    
+    #[test]
+    fn test_pop(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 7,definitions::PUSH, 12, definitions::POP,definitions::END];
+        let resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &7);
+    }
+     #[test]
+    fn test_dup(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 7,definitions::PUSH, 12, definitions::DUP,definitions::END];
+        let resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 3);
+        assert_eq!(resulting_stack.get(0).unwrap(), &12);
+        assert_eq!(resulting_stack.get(1).unwrap(), &12);
+        assert_eq!(resulting_stack.get(2).unwrap(), &7);
     }
 }
