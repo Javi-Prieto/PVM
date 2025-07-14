@@ -50,6 +50,45 @@ pub mod system {
                         Err(error) => return Err(error)
                     }
                 },
+
+               // Boolean operations
+                definitions::NOT => {
+                    match not(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::AND => {
+                    match and(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::OR => {
+                    match or(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::ISEQ => {
+                    match iseq(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::ISGT => {
+                    match isgt(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+                definitions::ISGE => {
+                    match isge(res_stack,instruction_pointer) {
+                        Ok(stack) => res_stack = stack,
+                        Err(error) => return Err(error)
+                    }
+                },
+
                 definitions::END => {
                     is_end = true;
                 }
@@ -107,6 +146,7 @@ pub mod system {
         res_stack.remove(0);
         Ok(res_stack)
     } 
+    
    fn dup(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
         if res_stack.is_empty() {
             return Err("Not enough arguments in the stack, for the command POP in line ".to_string()+&(instruction_index+1).to_string());
@@ -115,6 +155,89 @@ pub mod system {
         res_stack.insert(0, *to_dup);
         Ok(res_stack)
     } 
+    
+    fn not(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.is_empty() {
+            return Err("Not enough arguments in the stack, for the command NOT in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let result = res_stack.remove(0);
+        if result != 0 {
+            res_stack.insert(0, 0);            
+        }else{
+            res_stack.insert(0, 1);            
+        }
+        Ok(res_stack)
+    } 
+    
+    fn and(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command AND in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a = res_stack.remove(0);
+        let b = res_stack.remove(0);
+        if a != 0 && b != 0{
+            res_stack.insert(0, 1);            
+        }else{
+            res_stack.insert(0, 0);            
+        }
+        Ok(res_stack)
+    }
+
+    fn or(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command OR in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a = res_stack.remove(0);
+        let b = res_stack.remove(0);
+        if a != 0 || b != 0{
+            res_stack.insert(0, 1);            
+        }else{
+            res_stack.insert(0, 0);            
+        }
+        Ok(res_stack)
+    }
+    
+    fn iseq(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command ISEQ in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a = res_stack.remove(0);
+        let b = res_stack.remove(0);
+        if a == b{
+            res_stack.insert(0, 1);            
+        }else{
+            res_stack.insert(0, 0);            
+        }
+        Ok(res_stack)
+    } 
+    
+    fn isgt(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command ISGT in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a = res_stack.remove(0);
+        let b = res_stack.remove(0);
+        if a > b{
+            res_stack.insert(0, 1);            
+        }else{
+            res_stack.insert(0, 0);            
+        }
+        Ok(res_stack)
+    } 
+    
+    fn isge(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
+        if res_stack.len() < 2 {
+            return Err("Not enough arguments in the stack, for the command ISGE in line ".to_string()+&(instruction_index+1).to_string());
+        }
+        let a = res_stack.remove(0);
+        let b = res_stack.remove(0);
+        if a >= b{
+            res_stack.insert(0, 1);            
+        }else{
+            res_stack.insert(0, 0);            
+        }
+        Ok(res_stack)
+    }
 }
 
     
@@ -206,5 +329,103 @@ mod cpu_tests {
         assert_eq!(resulting_stack.get(0).unwrap(), &12);
         assert_eq!(resulting_stack.get(1).unwrap(), &12);
         assert_eq!(resulting_stack.get(2).unwrap(), &7);
+    }
+     
+     #[test]
+    fn test_not(){
+        let instructions:Vec<i32> = vec![definitions::PUSH, 1, definitions::NOT,definitions::END];
+        let resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
+    }
+     
+     #[test]
+    fn test_and(){
+        let mut instructions:Vec<i32> = vec![definitions::PUSH, 1,definitions::PUSH, 1, definitions::AND, definitions::END];
+        let mut resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+
+        instructions = vec![definitions::PUSH, 0,definitions::PUSH, 0, definitions::AND, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
+
+        instructions = vec![definitions::PUSH, 1,definitions::PUSH, 0, definitions::AND, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
+    }
+     
+     #[test]
+    fn test_or(){
+        let mut instructions:Vec<i32> = vec![definitions::PUSH, 1,definitions::PUSH, 1, definitions::OR, definitions::END];
+        let mut resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+
+        instructions = vec![definitions::PUSH, 0,definitions::PUSH, 0, definitions::OR, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
+
+        instructions = vec![definitions::PUSH, 1,definitions::PUSH, 0, definitions::OR, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+    }
+     
+     #[test]
+    fn test_iseq(){
+        let mut instructions:Vec<i32> = vec![definitions::PUSH, 1,definitions::PUSH, 1, definitions::ISEQ, definitions::END];
+        let mut resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+
+        instructions = vec![definitions::PUSH, 0,definitions::PUSH, 0, definitions::ISEQ, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+
+        instructions = vec![definitions::PUSH, 1,definitions::PUSH, 0, definitions::ISEQ, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
+    }
+     
+     #[test]
+    fn test_isgt(){
+        let mut instructions:Vec<i32> = vec![definitions::PUSH, 18,definitions::PUSH, 18, definitions::ISGT, definitions::END];
+        let mut resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
+
+        instructions = vec![definitions::PUSH, 8,definitions::PUSH, 22, definitions::ISGT, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+
+        instructions = vec![definitions::PUSH, 18,definitions::PUSH, 12, definitions::ISGT, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
+    }
+     
+     #[test]
+    fn test_isge(){
+        let mut instructions:Vec<i32> = vec![definitions::PUSH, 18,definitions::PUSH, 18, definitions::ISGE, definitions::END];
+        let mut resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+
+        instructions = vec![definitions::PUSH, 8,definitions::PUSH, 22, definitions::ISGE, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &1);
+
+        instructions = vec![definitions::PUSH, 18,definitions::PUSH, 12, definitions::ISGE, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &0);
     }
 }
