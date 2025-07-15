@@ -89,6 +89,24 @@ pub mod system {
                     }
                 },
 
+                // Code management operations
+                definitions::JMP => {
+                    instruction_pointer+= 1;
+                    instruction_pointer = instructions[instruction_pointer] as usize - 1;
+                },
+                
+                definitions::JIF => {
+                    if res_stack.len() < 1 {
+                        return Err("Not enough arguments in the stack, for the command JIF in line ".to_string()+&(instruction_pointer+1).to_string());
+                    }
+                    let a =  res_stack.remove(0);
+                    if a != 0 {
+                        instruction_pointer+= 1;
+                        instruction_pointer = instructions[instruction_pointer] as usize - 1;
+                    }
+                }
+
+
                 definitions::END => {
                     is_end = true;
                 }
@@ -427,5 +445,39 @@ mod cpu_tests {
         resulting_stack = cpu::system::compile(instructions).unwrap();
         assert_eq!(resulting_stack.len(), 1);
         assert_eq!(resulting_stack.get(0).unwrap(), &0);
+    }
+     
+     #[test]
+    fn test_jmp(){
+        let mut instructions:Vec<i32> = vec![definitions::JMP, 4,definitions::PUSH, 18,  definitions::END];
+        let mut resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 0);
+
+        instructions = vec![definitions::JMP, 4,definitions::PUSH, 8, definitions::PUSH, 22,  definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &22);
+
+        instructions = vec![definitions::PUSH, 18, definitions::JMP, 6, definitions::PUSH, 12, definitions::PUSH, 32, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 2);
+        assert_eq!(resulting_stack.get(0).unwrap(), &32);
+        assert_eq!(resulting_stack.get(1).unwrap(), &18);
+    }
+     
+     #[test]
+    fn test_jif(){
+        let mut instructions:Vec<i32> = vec![definitions::PUSH, 1, definitions::JIF, 6, definitions::PUSH, 1, definitions::END];
+        let mut resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 0);
+
+        instructions = vec![definitions::JIF, 4,definitions::PUSH, 8, definitions::PUSH, 22,  definitions::END];
+        let resulting_error = cpu::system::compile(instructions).unwrap_err();
+        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command JIF in line 1".to_string());
+
+        instructions = vec![definitions::PUSH, 18, definitions::JIF, 6, definitions::PUSH, 12, definitions::PUSH, 32, definitions::END];
+        resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &32);
     }
 }
