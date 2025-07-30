@@ -1,9 +1,11 @@
 pub mod system {
     pub use crate::definitions;
+    use crate::ram::system::RAMMEM;
     pub fn compile(instructions: Vec<i32>) -> Result<Vec<i32>, String>{
         let mut res_stack: Vec<i32> = Vec::new();
         let mut instruction_pointer: usize = 0;
         let mut is_end = false;
+        let mut mem: RAMMEM = RAMMEM::new();
         while instruction_pointer <= instructions.len() && !is_end{
             let instruction = instructions[instruction_pointer];
             match instruction {
@@ -106,6 +108,33 @@ pub mod system {
                     }
                 }
 
+                // Memory operations
+                definitions::LOAD => {
+                    instruction_pointer += 1;
+                    if instruction_pointer >= instructions.len() {
+                        return Err("Not enough arguments in the stack, for the command LOAD.".to_string());
+                    }
+                    let loaded_value = match mem.get_or_default(instructions[instruction_pointer]){
+                        Ok(val) => val,
+                        Err(err) => {return Err(err.to_string()) }
+                    };
+                    res_stack.insert(0, loaded_value);
+                }
+
+                definitions::STORE => {
+                    instruction_pointer += 1;
+                    if res_stack.is_empty() {
+                        return Err("Not enough arguments in the stack, for the command STORE in line ".to_string()+&(instruction_pointer+1).to_string());
+                    }
+                    if instruction_pointer >= instructions.len() {
+                        return Err("Not enough arguments in the stack, for the command STORE.".to_string());
+                    }
+                    let to_store = res_stack.remove(0);
+                    match mem.push(instructions[instruction_pointer], to_store) {
+                        Ok(()) => {},
+                        Err(err) => return Err(err.to_string())
+                    }
+                }
 
                 definitions::END => {
                     is_end = true;
@@ -479,5 +508,23 @@ mod cpu_tests {
         resulting_stack = cpu::system::compile(instructions).unwrap();
         assert_eq!(resulting_stack.len(), 1);
         assert_eq!(resulting_stack.get(0).unwrap(), &32);
+    }
+     
+     #[test]
+    fn test_store_load(){
+        let mut instructions:Vec<i32> = vec![definitions::PUSH, 144, definitions::STORE, 0, definitions::LOAD, 0, definitions::END];
+        let resulting_stack = cpu::system::compile(instructions).unwrap();
+        assert_eq!(resulting_stack.len(), 1);
+        assert_eq!(resulting_stack.get(0).unwrap(), &144);
+
+        instructions = vec![definitions::PUSH, 8, definitions::STORE];
+        let resulting_error = cpu::system::compile(instructions).unwrap_err();
+        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command STORE.".to_string());
+        
+        instructions = vec![definitions::PUSH, 8, definitions::LOAD];
+        let resulting_error = cpu::system::compile(instructions).unwrap_err();
+        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command LOAD.".to_string());
+        
+       
     }
 }
