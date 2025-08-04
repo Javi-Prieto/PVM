@@ -13,7 +13,7 @@ pub mod system{
         }
          
         pub fn get_or_default(&self, index: i32) -> Result<i32, &'static str>{
-            if 0 >= index && index > 0xFF {
+            if  0 > index || index > 0xFF {
                 return Err(UNSUPPORTED_INDEX_ERROR);
             }
             match self.memory.get(&index){
@@ -23,7 +23,7 @@ pub mod system{
         }
 
         pub fn push(&mut self, index: i32, value: i32) -> Result<(), &'static str>{
-            if  0 >= index && index > 0xFF {
+            if  0 > index || index > 0xFF {
                 return Err(UNSUPPORTED_INDEX_ERROR);
             }
             self.memory.insert(index, value);
