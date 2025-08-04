@@ -28,27 +28,33 @@ pub mod system {
                 },
 
                 // Stack Operations
+                // TODO: All this operations should not have different functions for each just one generic that could receive a function as a parameter for all
                 definitions::ADD => {
-                    match add(res_stack,instruction_pointer) {
-                        Ok(stack) => res_stack = stack,
+                    match stack_operation(res_stack, |a, b|{return Ok(a+b)}) {
+                        Ok(stack) => {res_stack = stack},
                         Err(error) => return Err(error)
                     }
                 },
                 definitions::SUB => {
-                    match sub(res_stack,instruction_pointer) {
-                        Ok(stack) => res_stack = stack,
+                    match stack_operation(res_stack, |a, b|{return Ok(a-b)}) {
+                        Ok(stack) => {res_stack = stack},
                         Err(error) => return Err(error)
                     }
                 },
                 definitions::MUL => {
-                    match mul(res_stack,instruction_pointer) {
-                        Ok(stack) => res_stack = stack,
+                    match stack_operation(res_stack, |a, b|{return Ok(a*b)}) {
+                        Ok(stack) => {res_stack = stack},
                         Err(error) => return Err(error)
                     }
                 },
                 definitions::DIV => {
-                    match div(res_stack,instruction_pointer) {
-                        Ok(stack) => res_stack = stack,
+                    match stack_operation(res_stack, |a, b|{
+                        if b <= 0{
+                            return Err("Cannot division under 0".to_string());
+                        }
+                        return Ok(a/b);
+                    }) {
+                        Ok(stack) => {res_stack = stack},
                         Err(error) => return Err(error)
                     }
                 },
@@ -146,45 +152,21 @@ pub mod system {
         return Ok(res_stack);
     }
 
-    fn add(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
-        if res_stack.len() < 2 {
-            return Err("Not enough arguments in the stack, for the command ADD in line ".to_string()+&(instruction_index+1).to_string());
+    fn stack_operation<F>(mut res_stack: Vec<i32>, operation: F) -> Result<Vec<i32>, String>
+    where 
+        F: Fn(i32, i32) -> Result<i32, String>,
+        {
+            if res_stack.len() < 2 {
+                return Err("Not enough arguments in the stack to call an stack operation.".to_string());
+            }
+            let a =  res_stack.remove(0);
+            let b = res_stack.remove(0);
+            match operation(a, b) {
+                Ok(res) => {res_stack.insert(0, res)},
+                Err(err) => return Err(err)
+            };
+            return Ok(res_stack)
         }
-        let a =  res_stack.remove(0);
-        let b = res_stack.remove(0);
-        res_stack.insert(0,a+b);
-        return Ok(res_stack);
-    }
-    
-    fn sub(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
-        if res_stack.len() < 2 {
-            return Err("Not enough arguments in the stack, for the command SUB in line ".to_string()+&(instruction_index+1).to_string());
-        }
-        let a =  res_stack.remove(0);
-        let b = res_stack.remove(0);
-        res_stack.insert(0,a-b);
-        return Ok(res_stack);
-    }
-    
-    fn mul(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
-        if res_stack.len() < 2 {
-            return Err("Not enough arguments in the stack, for the command MUL in line ".to_string()+&(instruction_index+1).to_string());
-        }
-        let a =  res_stack.remove(0);
-        let b = res_stack.remove(0);
-        res_stack.insert(0,a*b);
-        return Ok(res_stack);
-    }
-    
-    fn div(mut res_stack:  Vec<i32>, instruction_index: usize)->  Result<Vec<i32>, String>{
-        if res_stack.len() < 2 {
-            return Err("Not enough arguments in the stack, for the command DIV in line ".to_string()+&(instruction_index+1).to_string());
-        }
-        let a =  res_stack.remove(0);
-        let b = res_stack.remove(0);
-        res_stack.insert(0,a/b);
-        return Ok(res_stack);
-    }
 
    fn pop_back(mut res_stack: Vec<i32>, instruction_index: usize) ->  Result<Vec<i32>, String>{
         if res_stack.is_empty() {
@@ -313,7 +295,7 @@ mod cpu_tests {
     fn test_add_fail(){
         let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::ADD,definitions::END];
         let resulting_error = cpu::system::compile(instructions).unwrap_err();
-        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command ADD in line 3".to_string());
+        assert_eq!(resulting_error, "Not enough arguments in the stack to call an stack operation.".to_string());
     }
     
     #[test]
@@ -328,7 +310,7 @@ mod cpu_tests {
     fn test_sub_fail(){
         let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::SUB,definitions::END];
         let resulting_error = cpu::system::compile(instructions).unwrap_err();
-        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command SUB in line 3".to_string());
+        assert_eq!(resulting_error, "Not enough arguments in the stack to call an stack operation.".to_string());
     }
     
     #[test]
@@ -343,7 +325,7 @@ mod cpu_tests {
     fn test_mul_fail(){
         let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::MUL,definitions::END];
         let resulting_error = cpu::system::compile(instructions).unwrap_err();
-        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command MUL in line 3".to_string());
+        assert_eq!(resulting_error, "Not enough arguments in the stack to call an stack operation.".to_string());
     }
     
     #[test]
@@ -358,7 +340,10 @@ mod cpu_tests {
     fn test_div_fail(){
         let instructions:Vec<i32> = vec![definitions::PUSH, 4,definitions::DIV,definitions::END];
         let resulting_error = cpu::system::compile(instructions).unwrap_err();
-        assert_eq!(resulting_error, "Not enough arguments in the stack, for the command DIV in line 3".to_string());
+        let instructions:Vec<i32> = vec![definitions::PUSH, 0, definitions::PUSH, 9, definitions::DIV,definitions::END];
+        let resulting_error2= cpu::system::compile(instructions).unwrap_err();
+        assert_eq!(resulting_error, "Not enough arguments in the stack to call an stack operation.".to_string());
+        assert_eq!(resulting_error2,"Cannot division under 0".to_string());
     }
     
     #[test]

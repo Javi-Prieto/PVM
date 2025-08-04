@@ -1,3 +1,4 @@
+/// Those are the different operations that could be done over the stack
 pub const PUSH:i32 = 0xFF;
 pub const POP:i32 = 0xFE;
 pub const DUP:i32 = 0xFD;
