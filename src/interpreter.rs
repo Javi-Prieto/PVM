@@ -15,12 +15,18 @@ pub mod file_interpreter {
             Err(err) => return Err(err.to_string())
         };
         let mut resulting_vector = Vec::new();
+        let mut line_to_opcode_index: Vec<usize> = Vec::new();
+        let mut current_opcode: usize = 0;
         for (index, line) in file_string.lines().enumerate() {
             let line = line.trim();
             if line.is_empty(){
                 continue;
             }
             let line_parts: Vec<&str> = line.split_whitespace().collect();
+            if line_parts.is_empty(){
+                return Err("Empty instruction at line ".to_string() + &(index+1).to_string())
+            }
+            line_to_opcode_index.push(current_opcode);
             match line_parts[0]{
                 "PUSH" => {
                     resulting_vector.push(PUSH);
@@ -28,6 +34,7 @@ pub mod file_interpreter {
                         Ok(num) => {resulting_vector.push(num);},
                         Err(err) => return Err(err.to_string()+" | line "+ &(index+1).to_string())
                     };
+                    current_opcode += 1;
                 },
                 "POP" => {resulting_vector.push(POP);},
                 "DUP" => {resulting_vector.push(DUP);},
@@ -47,6 +54,7 @@ pub mod file_interpreter {
                         Ok(num) => {resulting_vector.push(num);},
                         Err(err) => return Err(err.to_string()+" | line "+ &(index+1).to_string())
                     };
+                    current_opcode += 1;
                 },
                 "JIF" => {
                     resulting_vector.push(JIF);
@@ -54,6 +62,7 @@ pub mod file_interpreter {
                         Ok(num) => {resulting_vector.push(num);},
                         Err(err) => return Err(err.to_string()+" | line "+ &(index+1).to_string())
                     };
+                    current_opcode += 1;
                 },
                 "LOAD" => {
                     resulting_vector.push(LOAD);
@@ -61,6 +70,7 @@ pub mod file_interpreter {
                         Ok(num) => {resulting_vector.push(num);},
                         Err(err) => return Err(err.to_string()+" | line "+ &(index+1).to_string())
                     };
+                    current_opcode += 1;
                 },
                 "STORE" => {
                     resulting_vector.push(STORE);
@@ -68,6 +78,7 @@ pub mod file_interpreter {
                         Ok(num) => {resulting_vector.push(num);},
                         Err(err) => return Err(err.to_string()+" | line "+ &(index+1).to_string())
                     };
+                    current_opcode += 1;
                 },
                 "END" => {
                     resulting_vector.push(END);
@@ -75,11 +86,27 @@ pub mod file_interpreter {
                 },
                 _ => {return Err("Unexpected instruction".to_string())}
             }
-            
+            current_opcode += 1;
         }
+        
         if resulting_vector.last().unwrap_or(&0) != &END {
             return Err("End not reached.".to_string());
         }
+        let mut index: usize = 0;
+        while index < resulting_vector.len() {
+            if resulting_vector[index] == JMP || resulting_vector[index] == JIF {
+                let line_num = resulting_vector[index + 1] as usize;
+                if line_num <= 0 || line_num > line_to_opcode_index.len() {
+                    return Err(format!("Invalid jump target line {} at opcode index {}", line_num, index));
+                }
+                resulting_vector[index + 1] = line_to_opcode_index[line_num - 1] as i32;
+                index += 1;
+            }else if resulting_vector[index] == PUSH || resulting_vector[index] == STORE || resulting_vector[index] == LOAD {
+                index += 1;
+            } 
+            index += 1;
+        }
+
         return Ok(resulting_vector);
     }
 }
